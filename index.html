@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Registro de informes es105</title>
+<style>
+:root{--bg:#F3E9D2;--card:#FBF5E6;--ink:#2B2118;--mut:#5E4F3A;--br:#4A2E14;--line:#C9B58A;--acc:#E0A53A;--red:#B3261E;--blue:#1F5F8B;--vio:#6A3D9A;--grn:#1B6B34}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+h1,h2,h3{font-family:Georgia,serif;margin:0}h3{font-size:16px;margin:14px 0 6px}
+header{background:var(--br);color:var(--bg);padding:12px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+header h1{font-size:20px}
+button,input,textarea{font:inherit}
+button{min-height:44px;padding:0 16px;border:0;font-weight:700;background:var(--acc);color:var(--ink);cursor:pointer}
+button.sec{background:var(--bg);color:var(--br)}button:disabled{opacity:.6}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input,textarea{border:1px solid #8A6A3C;background:var(--card);padding:8px 10px;color:var(--ink);width:100%}
+input{min-height:44px}
+.wrap{max-width:1200px;margin:0 auto;padding:12px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.wrap{grid-template-columns:minmax(0,1fr) 380px}}
+form.b{display:flex;gap:8px;margin-bottom:10px}
+#mapw{position:relative;height:56vh;min-height:320px;border:2px solid #8A6A3C;background:#DCCBA3}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+.zb{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+.zb button{width:44px;padding:0;font-size:22px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:8px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;border:1px solid #fff;vertical-align:-1px}
+.panel{background:var(--card);border:1px solid var(--line);padding:16px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.chip{display:inline-block;padding:3px 10px;font-size:13px;font-weight:700;color:#fff;background:#6B5B43}
+.chip.of{background:var(--red)}.chip.de{background:var(--blue)}.chip.mx{background:var(--vio)}.chip.ok{background:var(--grn)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stats div{border:1px solid var(--line);padding:8px}.stats small{display:block;color:var(--mut);font-size:13px}.stats b{font-size:20px}
+.inf{border:1px solid var(--line);padding:10px;margin-bottom:8px;font-size:14px}
+.mut{color:var(--mut)}.err{color:var(--red);font-weight:700}
+details{margin:6px 0}summary{cursor:pointer;color:var(--blue)}
+a{color:var(--blue)}
+#login{max-width:420px;margin:12vh auto;padding:0 16px}
+#login .panel{display:grid;gap:12px}
+</style></head><body>
+<div id="login" hidden><div class="panel">
+<h2>Registro de informes</h2>
+<p class="mut" style="margin:0">Escribe el código que te dio el administrador de la tribu.</p>
+<label for="cod">Tu código</label><input id="cod" autocomplete="off" autocapitalize="off">
+<button id="bent" type="button">Entrar</button><div id="lerr" class="err"></div>
+</div></div>
+
+<div id="app" hidden>
+<header><h1>Registro de informes es105</h1><button class="sec" id="bsal" type="button">Salir</button></header>
+<div class="wrap">
+<main>
+<form class="b" id="fb"><label for="q" style="position:absolute;left:-9999px">Coordenada</label>
+<input id="q" placeholder="Coordenada, por ejemplo 521|492" inputmode="text"><button type="submit">Buscar</button></form>
+<div id="mapw"><canvas id="cv"></canvas>
+<div class="zb"><button id="zi" type="button" aria-label="Acercar">+</button><button id="zo" type="button" aria-label="Alejar">−</button></div></div>
+<div class="leg"><span><i style="background:var(--red)"></i>Ofensivo</span><span><i style="background:var(--blue)"></i>Defensivo</span><span><i style="background:var(--vio)"></i>Mixto</span><span><i style="background:var(--acc)"></i>Con informes sin tipo</span><span id="estado" class="mut"></span></div>
+</main>
+<aside>
+<div class="panel" id="ficha"><p class="mut" style="margin:0">Toca un pueblo del mapa o busca una coordenada para ver su historial.</p></div>
+<div class="panel" style="margin-top:12px"><h2 style="font-size:18px">Subir informes</h2>
+<label for="urls" class="mut" style="font-size:14px">Pega uno o varios enlaces de informes públicos</label>
+<textarea id="urls" rows="4" placeholder="https://es105.guerrastribales.es/public_report/..."></textarea>
+<button id="bsubir" type="button" style="margin-top:8px;width:100%">Guardar informes</button>
+<div id="res" style="margin-top:10px"></div></div>
+</aside>
+</div></div>
+
+<script>
+const FN='https://aolgtlkhjhwqmexiaqpt.supabase.co/functions/v1/informes-',KEY='sb_publishable_aK2fVMBMCEDNY0E98EamqA_rv4RDH41',MUNDO='es105';
+let CODE=null;try{CODE=localStorage.getItem('codigo')}catch(e){}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=n=>Number(n||0).toLocaleString('es-ES');
+const UN={spear:'Lancero',sword:'Espadachín',axe:'Hacha',archer:'Arquero',spy:'Espía',light:'Cab. ligera',marcher:'Arq. a caballo',heavy:'Cab. pesada',ram:'Ariete',catapult:'Catapulta',knight:'Paladín',snob:'Noble',militia:'Milicia'};
+const sum=o=>o?Object.values(o).reduce((a,b)=>a+b,0):0;
+const lista=o=>o?(Object.entries(o).filter(([,v])=>v>0).map(([k,v])=>(UN[k]||k)+' '+nf(v)).join(', ')||'ninguna'):'no visible';
+const fmt=f=>{if(!f)return'sin fecha';const d=new Date(f),p=n=>String(n).padStart(2,'0');return p(d.getUTCDate())+'.'+p(d.getUTCMonth()+1)+'.'+String(d.getUTCFullYear()).slice(2)+' '+p(d.getUTCHours())+':'+p(d.getUTCMinutes())};
+async function api(accion,extra={}){
+ const r=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({accion,codigo:CODE,mundo:MUNDO,...extra})});
+ let d;try{d=await r.json()}catch(e){throw new Error('Respuesta no válida ('+r.status+')')}
+ if(!r.ok||d.error)throw new Error(d.error||'Error '+r.status);return d}
+
+let P=[],idx=new Map(),R=new Map(),view=null,S=null;
+const cv=$('cv'),ctx=cv.getContext('2d');
+const COL={ofensivo:'#B3261E',defensivo:'#1F5F8B',mixto:'#6A3D9A','sin datos':'#E0A53A'};
+function draw(){
+ const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(!w||!view)return;
+ if(cv.width!==Math.round(w*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#DCCBA3';ctx.fillRect(0,0,w,h);
+ const s=view.s,X=x=>(x-view.x)*s+w/2,Y=y=>(y-view.y)*s+h/2;
+ ctx.strokeStyle='#C9B58A';ctx.lineWidth=1;ctx.beginPath();
+ for(let k=0;k<=1000;k+=100){ctx.moveTo(X(k),0);ctx.lineTo(X(k),h);ctx.moveTo(0,Y(k));ctx.lineTo(w,Y(k))}ctx.stroke();
+ const sz=Math.max(2,s*.85);
+ for(const v of P){const px=X(v[0]),py=Y(v[1]);if(px<-sz||py<-sz||px>w+sz||py>h+sz)continue;
+  ctx.fillStyle=v[3]===0?'#B9A67C':'#7A6A4F';ctx.fillRect(px-sz/2,py-sz/2,sz,sz)}
+ for(const r of R.values()){const px=X(r.x),py=Y(r.y);if(px<-20||py<-20||px>w+20||py>h+20)continue;
+  ctx.beginPath();ctx.arc(px,py,Math.max(4,s*.9),0,7);ctx.fillStyle=COL[r.tipo]||COL['sin datos'];ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke()}
+ if(S){ctx.beginPath();ctx.arc(X(S.x),Y(S.y),Math.max(9,s*1.6),0,7);ctx.strokeStyle='#2B2118';ctx.lineWidth=2.5;ctx.stroke()}}
+const zoom=f=>{view.s=Math.min(40,Math.max(.6,view.s*f))};
+$('zi').onclick=()=>{zoom(1.5);draw()};$('zo').onclick=()=>{zoom(1/1.5);draw()};
+addEventListener('resize',draw);
+const ptr=new Map();let moved=0,pd=0;
+const dist=()=>{const a=[...ptr.values()];return a.length<2?0:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])};
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);moved=0;pd=dist()});
+cv.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId)||!view)return;const o=ptr.get(e.pointerId),nx=e.clientX,ny=e.clientY;
+ if(ptr.size===1){view.x-=(nx-o[0])/view.s;view.y-=(ny-o[1])/view.s;moved+=Math.abs(nx-o[0])+Math.abs(ny-o[1])}
+ ptr.set(e.pointerId,[nx,ny]);
+ if(ptr.size===2){const d=dist();if(pd)zoom(d/pd);pd=d;moved=99}draw()});
+cv.addEventListener('pointerup',e=>{const one=ptr.size===1;ptr.delete(e.pointerId);if(one&&moved<8&&view){const r=cv.getBoundingClientRect();tap(e.clientX-r.left,e.clientY-r.top)}});
+cv.addEventListener('pointercancel',e=>ptr.delete(e.pointerId));
+cv.addEventListener('wheel',e=>{e.preventDefault();if(view){zoom(e.deltaY<0?1.2:1/1.2);draw()}},{passive:false});
+function tap(px,py){const w=cv.clientWidth,h=cv.clientHeight,s=view.s,wx=(px-w/2)/s+view.x,wy=(py-h/2)/s+view.y,r=Math.max(1,Math.ceil(10/s));
+ let best=null,bd=1e9;
+ for(let y=Math.round(wy)-r;y<=Math.round(wy)+r;y++)for(let x=Math.round(wx)-r;x<=Math.round(wx)+r;x++){
+  if(!idx.has(y*1000+x))continue;const d=(x-wx)**2+(y-wy)**2;if(d<bd){bd=d;best=[x,y]}}
+ best?sel(best[0],best[1]):sel(Math.round(wx),Math.round(wy))}
+
+async function sel(x,y){S={x,y};draw();$('ficha').innerHTML='<p class="mut" style="margin:0">Cargando…</p>';
+ try{ficha(await api('pueblo',{x,y}))}catch(e){$('ficha').innerHTML='<p class="err">'+esc(e.message)+'</p>'}}
+function ficha(d){
+ const a=d.aldea,t=d.tipo,cls={ofensivo:'of',defensivo:'de',mixto:'mx'}[t]||'';
+ let h='<h2>'+(a?esc(a.nombre):'Sin pueblo')+' ('+d.x+'|'+d.y+')</h2><div class="chips"><span class="chip '+cls+'">'+(t==='sin datos'?'Sin datos':t[0].toUpperCase()+t.slice(1))+'</span>'+(a&&a.jugador_id===0?'<span class="chip">Bárbaro</span>':'')+'</div>'
+ +'<div class="stats"><div><small>Bajas propias</small><b>'+nf(d.bajas_propias)+'</b></div><div><small>Bajas causadas</small><b>'+nf(d.bajas_causadas)+'</b></div><div><small>Ataques recibidos</small><b>'+d.recibidos+'</b></div><div><small>Ataques enviados</small><b>'+d.enviados+'</b></div></div>'
+ +'<h3>Historial ('+d.informes.length+')</h3>';
+ if(!d.informes.length)h+='<p class="mut">Todavía no hay informes de este pueblo.</p>';
+ for(const i of d.informes){const rec=i.rol==='destino';
+  const q=rec?'Ataque de '+esc(i.origen_jugador||'?')+' desde '+i.origen_x+'|'+i.origen_y:'Ataque a '+esc(i.destino_jugador||'bárbaro')+' en '+i.destino_x+'|'+i.destino_y;
+  h+='<div class="inf"><b>'+fmt(i.fecha_hora)+', ganó '+esc(i.ganador||'?')+'</b><div>'+q+'</div><div class="mut">Bajas del atacante '+nf(sum(i.bajas_atacante))+', del defensor '+nf(sum(i.bajas_defensor))+(i.muralla_antes!=null?', muralla '+i.muralla_antes+' a '+i.muralla_despues:'')+'</div>'
+  +'<details><summary>Tropas muertas</summary><div>Atacante: '+esc(lista(i.bajas_atacante))+'</div><div>Defensor: '+esc(lista(i.bajas_defensor))+'</div></details>'
+  +'<small class="mut">Subido por '+esc(i.miembros&&i.miembros.nombre||'?')+'. <a href="'+esc(i.url)+'" target="_blank" rel="noopener">Ver informe original</a></small></div>'}
+ $('ficha').innerHTML=h}
+
+async function refrescar(){const m=await api('mapa');R=new Map(m.pueblos.map(v=>[v.y*1000+v.x,v]));$('estado').textContent=nf(P.length)+' pueblos, '+R.size+' con informes';draw()}
+async function cargar(){$('estado').textContent='Cargando mapa…';
+ const p=await api('pueblos');P=p.p;idx=new Map(P.map((v,i)=>[v[1]*1000+v[0],i]));
+ if(P.length){let a=1e9,b=-1,c=1e9,d=-1;for(const v of P){a=Math.min(a,v[0]);b=Math.max(b,v[0]);c=Math.min(c,v[1]);d=Math.max(d,v[1])}
+  view={x:(a+b)/2,y:(c+d)/2,s:Math.min(cv.clientWidth/(b-a+10),cv.clientHeight/(d-c+10))}}
+ await refrescar()}
+$('fb').onsubmit=e=>{e.preventDefault();const m=$('q').value.match(/(\d{1,3})\D+(\d{1,3})/);if(!m||!view)return;
+ const x=+m[1],y=+m[2];view.x=x;view.y=y;view.s=Math.max(view.s,14);sel(x,y)};
+$('bsubir').onclick=async()=>{const urls=$('urls').value.split(/\s+/).filter(Boolean);if(!urls.length)return;
+ $('bsubir').disabled=true;$('res').textContent='Procesando…';
+ try{const d=await api('subir',{urls});
+  $('res').innerHTML=d.resultados.map(r=>'<div class="inf"><span class="chip '+(r.estado==='guardado'?'ok':r.estado==='duplicado'?'mx':'of')+'">'+esc(r.estado)+'</span> '+(r.origen?esc(r.origen)+' contra '+esc(r.destino):'')+(r.detalle?' '+esc(r.detalle):'')+'</div>').join('');
+  $('urls').value='';await refrescar();if(S)sel(S.x,S.y)}
+ catch(e){$('res').innerHTML='<span class="err">'+esc(e.message)+'</span>'}
+ $('bsubir').disabled=false};
+async function entrar(c){CODE=c;$('lerr').textContent='';
+ try{await api('yo');try{localStorage.setItem('codigo',c)}catch(e){}
+  $('login').hidden=true;$('app').hidden=false;await cargar()}
+ catch(e){CODE=null;$('app').hidden=true;$('login').hidden=false;$('lerr').textContent=e.message}}
+$('bent').onclick=()=>{const c=$('cod').value.trim();if(c)entrar(c)};
+$('cod').onkeydown=e=>{if(e.key==='Enter')$('bent').click()};
+$('bsal').onclick=()=>{try{localStorage.removeItem('codigo')}catch(e){}location.reload()};
+CODE?entrar(CODE):$('login').hidden=false;
+</script></body></html>
